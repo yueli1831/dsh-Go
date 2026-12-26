@@ -6,18 +6,21 @@ on:
 permissions:
   contents: read
 jobs:
-  toolchain:
+  direct-lld:
     runs-on: macos-26-intel
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - run: |
           set -euxo pipefail
-          ls /usr/local/opt/llvm@20/bin/clang /usr/local/opt/llvm@20/bin/clang++
-          brew install lld@20
+          token=$(curl -fsSL "https://ghcr.io/token?service=ghcr.io&scope=repository:homebrew/core/lld/20:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+          curl -fSL --retry 3 -H "Authorization: Bearer $token" -o "$RUNNER_TEMP/lld20.tar.gz" "https://ghcr.io/v2/homebrew/core/lld/20/blobs/sha256:d4a01c675382bd918542b3a035a8731dd338c94cf1d67769fa2aa5cc84ef4a15"
+          mkdir -p "$RUNNER_TEMP/lld20"
+          tar -xzf "$RUNNER_TEMP/lld20.tar.gz" -C "$RUNNER_TEMP/lld20"
+          find "$RUNNER_TEMP/lld20" -maxdepth 4 | head -30
+          LDLLD=$(find "$RUNNER_TEMP/lld20" -type f -name 'ld.lld' | head -1)
+          otool -L "$LDLLD" || true
+          "$LDLLD" --version
           python3 -m venv "$RUNNER_TEMP/ish-tools"
           "$RUNNER_TEMP/ish-tools/bin/pip" install meson==1.7.2 ninja==1.11.1.4
-          export PATH="/usr/local/opt/llvm@20/bin:/usr/local/opt/lld@20/bin:$RUNNER_TEMP/ish-tools/bin:$PATH"
-          clang --version
-          ld.lld --version
-          meson --version
-          ninja --version
+          "$RUNNER_TEMP/ish-tools/bin/meson" --version
+          "$RUNNER_TEMP/ish-tools/bin/ninja" --version
