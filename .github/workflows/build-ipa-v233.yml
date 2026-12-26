@@ -1,0 +1,15 @@
+name: Build IPA v2.3.3
+
+on:
+  push:
+    branches:
+      - build/v2.3.3-ipa
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    uses: ./.github/workflows/ios-compile.yml
+    with:
+      archive_only: true
