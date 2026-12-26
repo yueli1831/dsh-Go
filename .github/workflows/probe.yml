@@ -6,14 +6,18 @@ on:
 permissions:
   contents: read
 jobs:
-  tools:
+  toolchain:
     runs-on: macos-26-intel
+    timeout-minutes: 10
     steps:
       - run: |
-          set +e
-          which clang clang++ ld ld.lld lld llvm-config meson ninja
-          xcode-select -p
-          ls -la /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ | grep -E 'clang|ld|lld|llvm'
-          ls /usr/local/Cellar | grep -E 'llvm|lld'
-          ls /usr/local/opt | grep -E 'llvm|lld'
-          brew list --formula | grep -E 'llvm|lld'
+          set -euxo pipefail
+          ls /usr/local/opt/llvm@20/bin/clang /usr/local/opt/llvm@20/bin/clang++
+          brew install lld@20
+          python3 -m venv "$RUNNER_TEMP/ish-tools"
+          "$RUNNER_TEMP/ish-tools/bin/pip" install meson==1.7.2 ninja==1.11.1.4
+          export PATH="/usr/local/opt/llvm@20/bin:/usr/local/opt/lld@20/bin:$RUNNER_TEMP/ish-tools/bin:$PATH"
+          clang --version
+          ld.lld --version
+          meson --version
+          ninja --version
