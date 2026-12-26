@@ -16,10 +16,11 @@ jobs:
           curl -fSL --retry 3 -H "Authorization: Bearer $token" -o "$RUNNER_TEMP/lld20.tar.gz" "https://ghcr.io/v2/homebrew/core/lld/20/blobs/sha256:d4a01c675382bd918542b3a035a8731dd338c94cf1d67769fa2aa5cc84ef4a15"
           mkdir -p "$RUNNER_TEMP/lld20"
           tar -xzf "$RUNNER_TEMP/lld20.tar.gz" -C "$RUNNER_TEMP/lld20"
-          find "$RUNNER_TEMP/lld20" -maxdepth 4 | head -30
-          LDLLD=$(find "$RUNNER_TEMP/lld20" -type f -name 'ld.lld' | head -1)
-          otool -L "$LDLLD" || true
-          "$LDLLD" --version
+          LDLLD_DIR="$RUNNER_TEMP/lld20/lld@20/20.1.8/bin"
+          ls -la "$LDLLD_DIR"
+          otool -L "$LDLLD_DIR/ld.lld" || true
+          "$LDLLD_DIR/ld.lld" --version
+          /usr/local/opt/llvm@20/bin/clang --version
           python3 -m venv "$RUNNER_TEMP/ish-tools"
           "$RUNNER_TEMP/ish-tools/bin/pip" install meson==1.7.2 ninja==1.11.1.4
           "$RUNNER_TEMP/ish-tools/bin/meson" --version
