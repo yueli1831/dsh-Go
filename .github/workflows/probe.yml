@@ -6,11 +6,14 @@ on:
 permissions:
   contents: read
 jobs:
-  m26intel:
+  tools:
     runs-on: macos-26-intel
     steps:
-      - run: uname -a; sw_vers; ls -d /Applications/Xcode_26*.app
-  m15intel:
-    runs-on: macos-15-intel
-    steps:
-      - run: uname -a; sw_vers
+      - run: |
+          set +e
+          which clang clang++ ld ld.lld lld llvm-config meson ninja
+          xcode-select -p
+          ls -la /Applications/Xcode_26.6.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ | grep -E 'clang|ld|lld|llvm'
+          ls /usr/local/Cellar | grep -E 'llvm|lld'
+          ls /usr/local/opt | grep -E 'llvm|lld'
+          brew list --formula | grep -E 'llvm|lld'
