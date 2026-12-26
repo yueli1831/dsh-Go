@@ -17,6 +17,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/lld20"
           tar -xzf "$RUNNER_TEMP/lld20.tar.gz" -C "$RUNNER_TEMP/lld20"
           export LDLLD_HOME="$RUNNER_TEMP/lld20/lld@20/20.1.8"
+          chmod -R u+w "$LDLLD_HOME"
           python3 - <<'EOF'
           import os, pathlib
           root = pathlib.Path(os.environ['LDLLD_HOME'])
@@ -30,9 +31,10 @@ jobs:
                       p.write_bytes(data.replace(old, new))
                       print('patched', p)
           EOF
+          ln -sfn "$LDLLD_HOME" /usr/local/opt/lld@20
           ls -la /usr/local/opt/llvm@20/lib/libLLVM.dylib "$LDLLD_HOME/lib"
-          export DYLD_LIBRARY_PATH="$LDLLD_HOME/lib:/usr/local/opt/llvm@20/lib"
-          "$LDLLD_HOME/bin/ld.lld" --version
+          otool -l "$LDLLD_HOME/bin/lld" | grep -A2 LC_RPATH || true
+          env -u DYLD_LIBRARY_PATH "$LDLLD_HOME/bin/ld.lld" --version
           /usr/local/opt/llvm@20/bin/clang --version
           python3 -m venv "$RUNNER_TEMP/ish-tools"
           "$RUNNER_TEMP/ish-tools/bin/pip" install meson==1.7.2 ninja==1.11.1.4
