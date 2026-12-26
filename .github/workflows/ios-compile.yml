@@ -233,14 +233,34 @@ jobs:
 
       - name: Install the iSH build tools
         run: |
-          # Homebrew ships ld.lld in its own formula now, not with llvm.
-          brew install llvm lld
+          # Use the preinstalled llvm@20 and pour the lld@20 bottle directly to avoid source builds.
+          token=$(curl -fsSL "https://ghcr.io/token?service=ghcr.io&scope=repository:homebrew/core/lld/20:pull" | python3 -c 'import sys,json;print(json.load(sys.stdin)["token"])')
+          curl -fSL --retry 3 -H "Authorization: Bearer $token" -o "$RUNNER_TEMP/lld20.tar.gz" "https://ghcr.io/v2/homebrew/core/lld/20/blobs/sha256:d4a01c675382bd918542b3a035a8731dd338c94cf1d67769fa2aa5cc84ef4a15"
+          mkdir -p "$RUNNER_TEMP/lld20"
+          tar -xzf "$RUNNER_TEMP/lld20.tar.gz" -C "$RUNNER_TEMP/lld20"
+          export LDLLD_HOME="$RUNNER_TEMP/lld20/lld@20/20.1.8"
+          chmod -R u+w "$LDLLD_HOME"
+          python3 - <<'EOF'
+          import os, pathlib
+          root = pathlib.Path(os.environ['LDLLD_HOME'])
+          old = b'@@HOMEBREW_PREFIX@@'
+          new = b'/usr/local/////////'
+          assert len(old) == len(new)
+          for p in root.rglob('*'):
+              if p.is_file() and not p.is_symlink():
+                  data = p.read_bytes()
+                  if old in data:
+                      p.write_bytes(data.replace(old, new))
+          EOF
+          ln -sfn "$LDLLD_HOME" /usr/local/opt/lld@20
           python3 -m venv "$RUNNER_TEMP/ish-tools"
           "$RUNNER_TEMP/ish-tools/bin/pip" install meson==1.7.2 ninja==1.11.1.4
           echo "$RUNNER_TEMP/ish-tools/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
-          echo "$(brew --prefix lld)/bin" >> "$GITHUB_PATH"
-          PATH="$(brew --prefix lld)/bin:$PATH" ld.lld --version
+          echo "/usr/local/opt/llvm@20/bin" >> "$GITHUB_PATH"
+          echo "/usr/local/opt/lld@20/bin" >> "$GITHUB_PATH"
+          export PATH="/usr/local/opt/lld@20/bin:/usr/local/opt/llvm@20/bin:$RUNNER_TEMP/ish-tools/bin:$PATH"
+          env -u DYLD_LIBRARY_PATH ld.lld --version
+          clang --version
 
       - name: Identify the pinned iSH build inputs
         id: ish-inputs
