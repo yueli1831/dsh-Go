@@ -1,0 +1,20 @@
+name: Runner probe
+on:
+  push:
+    branches:
+      - diag/runners
+permissions:
+  contents: read
+jobs:
+  m26:
+    runs-on: macos-26
+    steps:
+      - run: uname -a; sw_vers; ls -d /Applications/Xcode_26*.app | tail -5
+  m15:
+    runs-on: macos-15
+    steps:
+      - run: uname -a; sw_vers
+  ubu:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: uname -a
