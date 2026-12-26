@@ -1,0 +1,61 @@
+name: Build Windows v2.3.3
+on:
+  push:
+    branches:
+      - build/windows-v2.3.3
+permissions:
+  contents: read
+concurrency:
+  group: win-v233-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 60
+    steps:
+      - name: Enable long paths
+        run: git config --global core.longpaths true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/app/test/**/goldens/*.png
+      - name: Install Flutter 3.47.7 (x64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = "$env:RUNNER_TEMP\flutter.zip"
+          curl.exe -fSL --retry 3 -o $zip "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.47.7-stable.zip"
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          if ($hash -ne 'c2c875da25a1a1448d18ee4e8f398b2f6fce888b4775d8f9130538e16d826cb4') { throw "Flutter sha mismatch: $hash" }
+          $dst = "$env:RUNNER_TEMP\flutter-sdk"
+          New-Item -ItemType Directory -Force $dst | Out-Null
+          tar.exe -xf $zip -C $dst
+          echo "$dst\flutter\bin" >> $env:GITHUB_PATH
+          $env:PATH = "$dst\flutter\bin;$env:PATH"
+          flutter --version
+      - name: Prepare localization and dependencies
+        shell: pwsh
+        run: |
+          python app/tool/l10n_merge.py --no-gen
+          Push-Location app
+          try {
+            flutter pub get --enforce-lockfile
+            flutter gen-l10n
+          } finally { Pop-Location }
+      - name: Build Windows desktop package
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File tooling/build-desktop.ps1 -Out dist -BuildName 2.3.3 -BuildNumber 12231739
+          Get-ChildItem dist | Format-Table Name, Length
+      - name: Upload Windows packages
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-desktop-v233
+          path: |
+            dist/dsh-go-windows-x64-2.3.3-setup.exe
+            dist/dsh-go-windows-x64-2.3.3.zip
+          compression-level: 0
+          retention-days: 14
