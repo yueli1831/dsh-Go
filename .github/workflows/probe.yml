@@ -16,10 +16,23 @@ jobs:
           curl -fSL --retry 3 -H "Authorization: Bearer $token" -o "$RUNNER_TEMP/lld20.tar.gz" "https://ghcr.io/v2/homebrew/core/lld/20/blobs/sha256:d4a01c675382bd918542b3a035a8731dd338c94cf1d67769fa2aa5cc84ef4a15"
           mkdir -p "$RUNNER_TEMP/lld20"
           tar -xzf "$RUNNER_TEMP/lld20.tar.gz" -C "$RUNNER_TEMP/lld20"
-          LDLLD_DIR="$RUNNER_TEMP/lld20/lld@20/20.1.8/bin"
-          ls -la "$LDLLD_DIR"
-          otool -L "$LDLLD_DIR/ld.lld" || true
-          "$LDLLD_DIR/ld.lld" --version
+          export LDLLD_HOME="$RUNNER_TEMP/lld20/lld@20/20.1.8"
+          python3 - <<'EOF'
+          import os, pathlib
+          root = pathlib.Path(os.environ['LDLLD_HOME'])
+          old = b'@@HOMEBREW_PREFIX@@'
+          new = b'/usr/local/////////'
+          assert len(old) == len(new)
+          for p in root.rglob('*'):
+              if p.is_file() and not p.is_symlink():
+                  data = p.read_bytes()
+                  if old in data:
+                      p.write_bytes(data.replace(old, new))
+                      print('patched', p)
+          EOF
+          ls -la /usr/local/opt/llvm@20/lib/libLLVM.dylib "$LDLLD_HOME/lib"
+          export DYLD_LIBRARY_PATH="$LDLLD_HOME/lib:/usr/local/opt/llvm@20/lib"
+          "$LDLLD_HOME/bin/ld.lld" --version
           /usr/local/opt/llvm@20/bin/clang --version
           python3 -m venv "$RUNNER_TEMP/ish-tools"
           "$RUNNER_TEMP/ish-tools/bin/pip" install meson==1.7.2 ninja==1.11.1.4
